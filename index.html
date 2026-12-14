@@ -3,35 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pengecek Validasi ISBN</title>
-<style>
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, Arial, sans-serif; background:#faf5ee; color:#2b2b2b; }
-  header { background:#d99b3f; color:#fff; padding:18px 14px; text-align:center; }
-  header h1 { margin:0; font-size:1.2rem; }
-  header p { margin:6px 0 0; font-size:.85rem; opacity:.95; }
-  main { max-width:560px; margin:16px auto; padding:0 12px; }
-  .card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,.08); margin-bottom:14px; }
-  label { font-weight:600; display:block; margin-bottom:6px; }
-  input { width:100%; padding:12px; font-size:1.1rem; border:2px solid #ddd; border-radius:8px; letter-spacing:1px; }
-  input:focus { outline:none; border-color:#d99b3f; }
-  button { width:100%; margin-top:10px; background:#d99b3f; color:#fff; border:0; padding:12px; font-size:1rem; font-weight:700; border-radius:8px; cursor:pointer; }
-  button.alt { background:#8a8a8a; }
-  .hasil { padding:12px; border-radius:8px; font-weight:700; text-align:center; font-size:1.05rem; }
-  .ok { background:#d4f5d4; color:#1b7a1b; }
-  .bad { background:#ffd9d9; color:#a11; }
-  table { width:100%; border-collapse:collapse; margin:10px 0; font-size:.9rem; }
-  th, td { border:1px solid #ddd; padding:6px; text-align:center; }
-  th { background:#f3e3c8; }
-  .rumus { background:#f7f7f7; padding:10px; border-radius:8px; font-size:.9rem; margin-top:8px; }
-  .contoh { font-size:.85rem; color:#666; margin-top:8px; }
-  .contoh a { color:#b8741a; cursor:pointer; text-decoration:underline; }
-  h3 { margin:0 0 8px; font-size:1rem; }
-</style>
+<title>Validasi ISBN-10 dan ISBN-13</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Pengecek Validasi ISBN</h1>
+  <h1>Validasi ISBN-10 dan ISBN-13</h1>
   <p>Aritmatika Modulo untuk ISBN-10 dan ISBN-13</p>
 </header>
 
@@ -65,80 +42,6 @@
   </div>
 </main>
 
-<script>
-const input = document.getElementById('isbn');
-const hasilCard = document.getElementById('hasilCard');
-const hasilEl = document.getElementById('hasil');
-const detailEl = document.getElementById('detail');
-
-function bersihkan(s){ return s.replace(/[\s-]/g, '').toUpperCase(); }
-
-function tabel(digits, bobot, hasilKali){
-  let h = '<table><tr><th>Digit</th>' + digits.map(d=>`<td>${d}</td>`).join('') + '</tr>';
-  h += '<tr><th>Bobot</th>' + bobot.map(b=>`<td>${b}</td>`).join('') + '</tr>';
-  h += '<tr><th>Hasil</th>' + hasilKali.map(x=>`<td>${x}</td>`).join('') + '</tr></table>';
-  return h;
-}
-
-function cekISBN13(s){
-  const digits = s.split('').map(Number);
-  const bobot = digits.map((_, i) => i % 2 === 0 ? 1 : 3);
-  const kali = digits.map((d, i) => d * bobot[i]);
-  const jumlah = kali.reduce((a,b)=>a+b, 0);
-  const sisa = jumlah % 10;
-  const valid = sisa === 0;
-  // digit cek yang seharusnya
-  const jumlah12 = kali.slice(0,12).reduce((a,b)=>a+b, 0);
-  const seharusnya = (10 - (jumlah12 % 10)) % 10;
-  let d = '<b>Jenis:</b> ISBN-13<br>' + tabel(digits, bobot, kali);
-  d += `<b>Jumlah</b> = ${kali.join(' + ')} = <b>${jumlah}</b><br>`;
-  d += `<b>${jumlah} mod 10</b> = <b>${sisa}</b> ${valid ? '(= 0, valid)' : '(bukan 0, tidak valid)'}<br>`;
-  if (!valid) d += `<br>Digit terakhir (check digit) seharusnya <b>${seharusnya}</b>, bukan ${digits[12]}.`;
-  return {valid, html:d};
-}
-
-function cekISBN10(s){
-  const digits = s.split('').map(c => c === 'X' ? 10 : Number(c));
-  const bobot = digits.map((_, i) => 10 - i);
-  const kali = digits.map((d, i) => d * bobot[i]);
-  const jumlah = kali.reduce((a,b)=>a+b, 0);
-  const sisa = jumlah % 11;
-  const valid = sisa === 0;
-  const jumlah9 = kali.slice(0,9).reduce((a,b)=>a+b, 0);
-  const cd = (11 - (jumlah9 % 11)) % 11;
-  const seharusnya = cd === 10 ? 'X' : cd;
-  let d = '<b>Jenis:</b> ISBN-10<br>' + tabel(s.split(''), bobot, kali);
-  d += `<b>Jumlah</b> = ${kali.join(' + ')} = <b>${jumlah}</b><br>`;
-  d += `<b>${jumlah} mod 11</b> = <b>${sisa}</b> ${valid ? '(= 0, valid)' : '(bukan 0, tidak valid)'}<br>`;
-  if (!valid) d += `<br>Digit terakhir (check digit) seharusnya <b>${seharusnya}</b>, bukan ${s[9]}.`;
-  return {valid, html:d};
-}
-
-function proses(){
-  const s = bersihkan(input.value);
-  hasilCard.style.display = 'block';
-  let r;
-  if (s.length === 13 && /^\d{13}$/.test(s)) r = cekISBN13(s);
-  else if (s.length === 10 && /^\d{9}[\dX]$/.test(s)) r = cekISBN10(s);
-  else {
-    hasilEl.className = 'hasil bad';
-    hasilEl.textContent = 'Format salah';
-    detailEl.innerHTML = '<p>ISBN harus 10 digit (digit terakhir boleh X) atau 13 digit angka. Tanda strip dan spasi boleh dipakai.</p>';
-    return;
-  }
-  hasilEl.className = 'hasil ' + (r.valid ? 'ok' : 'bad');
-  hasilEl.textContent = r.valid ? 'ISBN VALID' : 'ISBN TIDAK VALID';
-  detailEl.innerHTML = r.html;
-}
-
-document.getElementById('cek').addEventListener('click', proses);
-input.addEventListener('keydown', e => { if (e.key === 'Enter') proses(); });
-document.getElementById('reset').addEventListener('click', () => {
-  input.value = ''; hasilCard.style.display = 'none'; input.focus();
-});
-document.querySelectorAll('.contoh a').forEach(a => a.addEventListener('click', () => {
-  input.value = a.dataset.v; proses();
-}));
-</script>
+<script src="script.js"></script>
 </body>
 </html>

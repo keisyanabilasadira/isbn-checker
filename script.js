@@ -1,84 +1,73 @@
-function cekIsbn() {
-    const hasil = document.getElementById("hasil");
+const input = document.getElementById('isbn');
+const hasilCard = document.getElementById('hasilCard');
+const hasilEl = document.getElementById('hasil');
+const detailEl = document.getElementById('detail');
 
-    // hapus strip dan spasi, huruf x dijadikan besar
-    const kode = document.getElementById("isbn").value.replace(/[-\s]/g, "").toUpperCase();
+function bersihkan(s){ return s.replace(/[\s-]/g, '').toUpperCase(); }
 
-    if (kode === "") {
-        hasil.innerHTML = '<p class="status salah">ISBN belum diisi!</p>';
-        return;
-    }
-
-    // tentukan ISBN-10 atau ISBN-13 dari panjangnya
-    let jenis = "";
-    if (kode.length === 10 && /^[0-9]{9}[0-9X]$/.test(kode)) {
-        jenis = "ISBN-10";
-    } else if (kode.length === 13 && /^[0-9]{13}$/.test(kode)) {
-        jenis = "ISBN-13";
-    } else {
-        hasil.innerHTML = '<p class="status salah">Format salah. ISBN harus 10 atau 13 digit (X hanya boleh di akhir ISBN-10).</p>';
-        return;
-    }
-
-    // siapkan bobot dan modulus sesuai jenisnya
-    let modulus;
-    const bobot = [];
-    if (jenis === "ISBN-10") {
-        modulus = 11;
-        for (let i = 0; i < 10; i++) {
-            bobot.push(10 - i);      // 10, 9, 8, ... 1
-        }
-    } else {
-        modulus = 10;
-        for (let i = 0; i < 13; i++) {
-            if (i % 2 === 0) {
-                bobot.push(1);       // posisi ganjil bobot 1
-            } else {
-                bobot.push(3);       // posisi genap bobot 3
-            }
-        }
-    }
-
-    // kalikan tiap digit dengan bobotnya lalu jumlahkan
-    let jumlah = 0;
-    const daftar = [];
-    for (let i = 0; i < kode.length; i++) {
-        let angka = kode[i] === "X" ? 10 : Number(kode[i]);
-        jumlah += angka * bobot[i];
-        daftar.push(angka + "×" + bobot[i]);
-    }
-
-    const sisa = jumlah % modulus;
-
-    // tampilkan hasil
-    let teks = "";
-    if (sisa === 0) {
-        teks += '<p class="status valid">' + jenis + " VALID</p>";
-    } else {
-        teks += '<p class="status salah">' + jenis + " TIDAK VALID</p>";
-    }
-
-    teks += '<div class="langkah">';
-    teks += "Langkah 1: kalikan tiap digit dengan bobotnya<br>";
-    teks += daftar.join(" + ") + "<br><br>";
-    teks += "Langkah 2: jumlahkan = <b>" + jumlah + "</b><br><br>";
-    teks += "Langkah 3: " + jumlah + " mod " + modulus + " = <b>" + sisa + "</b><br>";
-
-    if (sisa === 0) {
-        teks += "Sisanya 0, jadi ISBN ini valid.";
-    } else {
-        teks += "Sisanya bukan 0, jadi ISBN ini tidak valid.<br>";
-
-        // cari digit terakhir yang seharusnya
-        const jumlahAwal = jumlah - (kode[kode.length - 1] === "X" ? 10 : Number(kode[kode.length - 1])) * bobot[bobot.length - 1];
-        for (let d = 0; d <= 10; d++) {
-            if ((jumlahAwal + d * bobot[bobot.length - 1]) % modulus === 0) {
-                teks += "Digit terakhir yang benar seharusnya: <b>" + (d === 10 ? "X" : d) + "</b>";
-                break;
-            }
-        }
-    }
-    teks += "</div>";
-
-    hasil.innerHTML = teks;
+function tabel(digits, bobot, hasilKali){
+  let h = '<table><tr><th>Digit</th>' + digits.map(d=>`<td>${d}</td>`).join('') + '</tr>';
+  h += '<tr><th>Bobot</th>' + bobot.map(b=>`<td>${b}</td>`).join('') + '</tr>';
+  h += '<tr><th>Hasil</th>' + hasilKali.map(x=>`<td>${x}</td>`).join('') + '</tr></table>';
+  return h;
 }
+
+function cekISBN13(s){
+  const digits = s.split('').map(Number);
+  const bobot = digits.map((_, i) => i % 2 === 0 ? 1 : 3);
+  const kali = digits.map((d, i) => d * bobot[i]);
+  const jumlah = kali.reduce((a,b)=>a+b, 0);
+  const sisa = jumlah % 10;
+  const valid = sisa === 0;
+  // digit cek yang seharusnya
+  const jumlah12 = kali.slice(0,12).reduce((a,b)=>a+b, 0);
+  const seharusnya = (10 - (jumlah12 % 10)) % 10;
+  let d = '<b>Jenis:</b> ISBN-13<br>' + tabel(digits, bobot, kali);
+  d += `<b>Jumlah</b> = ${kali.join(' + ')} = <b>${jumlah}</b><br>`;
+  d += `<b>${jumlah} mod 10</b> = <b>${sisa}</b> ${valid ? '(= 0, valid)' : '(bukan 0, tidak valid)'}<br>`;
+  if (!valid) d += `<br>Jika digit sebelumnya benar, digit terakhir seharusnya <b>${seharusnya}</b>, bukan ${digits[12]}.`;
+  return {valid, html:d};
+}
+
+function cekISBN10(s){
+  const digits = s.split('').map(c => c === 'X' ? 10 : Number(c));
+  const bobot = digits.map((_, i) => 10 - i);
+  const kali = digits.map((d, i) => d * bobot[i]);
+  const jumlah = kali.reduce((a,b)=>a+b, 0);
+  const sisa = jumlah % 11;
+  const valid = sisa === 0;
+  const jumlah9 = kali.slice(0,9).reduce((a,b)=>a+b, 0);
+  const cd = (11 - (jumlah9 % 11)) % 11;
+  const seharusnya = cd === 10 ? 'X' : cd;
+  let d = '<b>Jenis:</b> ISBN-10<br>' + tabel(s.split(''), bobot, kali);
+  d += `<b>Jumlah</b> = ${kali.join(' + ')} = <b>${jumlah}</b><br>`;
+  d += `<b>${jumlah} mod 11</b> = <b>${sisa}</b> ${valid ? '(= 0, valid)' : '(bukan 0, tidak valid)'}<br>`;
+  if (!valid) d += `<br>Jika digit sebelumnya benar, digit terakhir seharusnya <b>${seharusnya}</b>, bukan ${s[9]}.`;
+  return {valid, html:d};
+}
+
+function proses(){
+  const s = bersihkan(input.value);
+  hasilCard.style.display = 'block';
+  let r;
+  if (s.length === 13 && /^97[89]\d{10}$/.test(s)) r = cekISBN13(s);
+  else if (s.length === 10 && /^\d{9}[\dX]$/.test(s)) r = cekISBN10(s);
+  else {
+    hasilEl.className = 'hasil bad';
+    hasilEl.textContent = 'Format salah';
+    detailEl.innerHTML = '<p>ISBN harus 10 digit (digit terakhir boleh X) atau 13 digit berawalan 978 atau 979. Tanda strip dan spasi boleh dipakai.</p>';
+    return;
+  }
+  hasilEl.className = 'hasil ' + (r.valid ? 'ok' : 'bad');
+  hasilEl.textContent = r.valid ? 'ISBN VALID' : 'ISBN TIDAK VALID';
+  detailEl.innerHTML = r.html;
+}
+
+document.getElementById('cek').addEventListener('click', proses);
+input.addEventListener('keydown', e => { if (e.key === 'Enter') proses(); });
+document.getElementById('reset').addEventListener('click', () => {
+  input.value = ''; hasilCard.style.display = 'none'; input.focus();
+});
+document.querySelectorAll('.contoh a').forEach(a => a.addEventListener('click', () => {
+  input.value = a.dataset.v; proses();
+}));
